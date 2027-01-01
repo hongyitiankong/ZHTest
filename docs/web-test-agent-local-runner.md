@@ -15,6 +15,6 @@ GitHub 托管 Runner 无法访问开发机的 `127.0.0.1:4318`。ZHTest 仓库�
 ## 安全与限制
 
 - 该工作流只响应手动触发，不在外部贡献者的 Pull Request 中运行。
-- 自托管 Runner 能在本机执行 GitHub 工作流代码。仅将它注册到信任其工作流变更的仓库，并使用专用的低权限系统账号。
+- 自托管 Runner 能在本机执行 GitHub 工作流代码。GitHub 官方不建议在公开仓库使用持久 Runner；ZHTest 当前是公开仓库。手动触发降低了外部 PR 直接执行的机会，但不消除工作流代码被改动后访问 Runner 的风险。优先考虑将工作台部署到受保护的 HTTPS 地址并使用 GitHub 托管 Runner；如果继续走本机 Runner，应先限制仓库写入者和工作流变更权限，并使用专用低权限系统账号。
 - Runner 停止或 Mac 休眠时，任务不会启动；执行中的工作台服务仍会按本机队列和中断恢复规则处理。
-- 当前仓库 `main` 上仍没有 `WTA_BASE_URL`、`WTA_USERNAME`、`WTA_TOKEN` 配置，也没有注册带 `wta-runner` 标签的 Runner；合并工作流后还需完成以上机器与仓库配置，才能验证真实 GitHub 触发。
+- 仓库变量 `WTA_BASE_URL` 和 Secrets `WTA_USERNAME` / `WTA_TOKEN` 已配置；工作流仍在草稿 PR 中，且尚未注册带 `wta-runner` 标签的 Runner。合并工作流并注册 Runner 后，才能验证真实 GitHub 触发。
