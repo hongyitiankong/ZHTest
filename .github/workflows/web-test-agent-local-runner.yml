@@ -1,0 +1,72 @@
+name: Web Test Agent local approved regression
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: Approved Web Test Agent task ID
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-test-agent-local-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  configuration:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        name: Check local runner settings
+        env:
+          WTA_BASE_URL: ${{ vars.WTA_BASE_URL }}
+          WTA_TASK_ID: ${{ inputs.task_id }}
+          WTA_USERNAME: ${{ secrets.WTA_USERNAME }}
+          WTA_TOKEN: ${{ secrets.WTA_TOKEN }}
+        shell: bash
+        run: |
+          missing=()
+          [[ -n "$WTA_BASE_URL" ]] || missing+=(WTA_BASE_URL)
+          [[ -n "$WTA_TASK_ID" ]] || missing+=(task_id)
+          [[ -n "$WTA_USERNAME" ]] || missing+=(WTA_USERNAME)
+          [[ -n "$WTA_TOKEN" ]] || missing+=(WTA_TOKEN)
+          if ((${#missing[@]})); then
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo "::notice title=Regression not configured::Set repository variables/secrets: ${missing[*]}"
+            exit 0
+          fi
+          if [[ "$WTA_BASE_URL" != https://* && "$WTA_BASE_URL" != http://127.0.0.1:* && "$WTA_BASE_URL" != http://localhost:* && "$WTA_BASE_URL" != http://\[::1\]:* ]]; then
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo '::notice title=Regression not configured::Use an HTTPS workbench URL or a loopback URL reachable from the self-hosted runner.'
+            exit 0
+          fi
+          if [[ ! "$WTA_TASK_ID" =~ ^[a-f0-9-]{36}$ ]]; then
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo '::notice title=Regression not configured::task_id must be a valid approved task UUID.'
+            exit 0
+          fi
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+
+  approved-regression:
+    needs: configuration
+    if: ${{ needs.configuration.outputs.ready == 'true' }}
+    runs-on: [self-hosted, wta-runner]
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run reviewed test cases against the local workbench
+        env:
+          WTA_BASE_URL: ${{ vars.WTA_BASE_URL }}
+          WTA_TASK_ID: ${{ inputs.task_id }}
+          WTA_USERNAME: ${{ secrets.WTA_USERNAME }}
+          WTA_TOKEN: ${{ secrets.WTA_TOKEN }}
+          WTA_TIMEOUT_MS: 1800000
+        run: node scripts/web-test-agent-regression.mjs
