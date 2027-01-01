@@ -1,0 +1,44 @@
+name: Web Test Agent approved regression
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: Optional approved Web Test Agent task ID; defaults to repository variable WTA_TASK_ID
+        required: false
+        type: string
+  push:
+    branches: [main, master]
+    paths:
+      - 'query.mjs'
+      - 'perf.py'
+      - 'package.json'
+      - 'src/**'
+      - 'scripts/web-test-agent-regression.mjs'
+      - '.github/workflows/web-test-agent-regression.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-test-agent-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  approved-regression:
+    if: ${{ vars.WTA_BASE_URL != '' && (inputs.task_id != '' || vars.WTA_TASK_ID != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run reviewed test cases
+        env:
+          WTA_BASE_URL: ${{ vars.WTA_BASE_URL }}
+          WTA_TASK_ID: ${{ inputs.task_id || vars.WTA_TASK_ID }}
+          WTA_USERNAME: ${{ secrets.WTA_USERNAME }}
+          WTA_TOKEN: ${{ secrets.WTA_TOKEN }}
+          WTA_TIMEOUT_MS: 1800000
+        run: node scripts/web-test-agent-regression.mjs
