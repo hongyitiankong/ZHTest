@@ -25,8 +25,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  configuration:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        name: Check connection settings
+        env:
+          WTA_BASE_URL: ${{ vars.WTA_BASE_URL }}
+          WTA_TASK_ID: ${{ inputs.task_id || vars.WTA_TASK_ID }}
+          WTA_USERNAME: ${{ secrets.WTA_USERNAME }}
+          WTA_TOKEN: ${{ secrets.WTA_TOKEN }}
+        shell: bash
+        run: |
+          missing=()
+          [[ -n "$WTA_BASE_URL" ]] || missing+=(WTA_BASE_URL)
+          [[ -n "$WTA_TASK_ID" ]] || missing+=(WTA_TASK_ID)
+          [[ -n "$WTA_USERNAME" ]] || missing+=(WTA_USERNAME)
+          [[ -n "$WTA_TOKEN" ]] || missing+=(WTA_TOKEN)
+          if ((${#missing[@]})); then
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo "::notice title=Regression not configured::Skipped. Set repository variables/secrets: ${missing[*]}"
+            exit 0
+          fi
+          if [[ "$WTA_BASE_URL" != https://* ]]; then
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo '::notice title=Regression not configured::WTA_BASE_URL must be a public HTTPS root URL reachable from GitHub-hosted runners.'
+            exit 0
+          fi
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+
   approved-regression:
-    if: ${{ vars.WTA_BASE_URL != '' && (inputs.task_id != '' || vars.WTA_TASK_ID != '') }}
+    needs: configuration
+    if: ${{ needs.configuration.outputs.ready == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
